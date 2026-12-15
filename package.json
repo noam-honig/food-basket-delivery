@@ -1,6 +1,9 @@
 {
   "name": "hug-moms",
   "version": "0.9.347",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "ng": "ng",
     "gc": "ng generate component --spec false",
