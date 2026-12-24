@@ -85,6 +85,13 @@ export function validSchemaName(x: string) {
   return x
 }
 
+//the schema name is concatenated into sql as is, so only a plain identifier is allowed
+export function checkSchemaName(name: string) {
+  if (typeof name !== 'string' || !/^[a-z_][a-z0-9_]*$/i.test(name))
+    throw new Error('Invalid organization')
+  return name
+}
+
 const langForSite = new Map<string, Language>()
 export function setLangForSite(site: string, lang: TranslationOptions) {
   langForSite.set(site, langByCode(lang.args.languageFile))

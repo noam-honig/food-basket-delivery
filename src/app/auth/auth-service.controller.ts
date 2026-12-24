@@ -25,7 +25,9 @@ export class AuthServiceController {
   @BackendMethod({ allowed: true, paramTypes: [String] })
   static async loginFromSms(key: string) {
     let r: LoginResponse = { valid: false }
-    let h = await remult.repo(Helpers).findFirst({ shortUrlKey: key })
+    //an undefined value is ignored by a `field: value` filter and would match the first helper, `[value]` is not
+    if (typeof key !== 'string' || key.length < 10) return r
+    let h = await remult.repo(Helpers).findFirst({ shortUrlKey: [key] })
 
     if (h) {
       r.phone = h.phone.thePhone

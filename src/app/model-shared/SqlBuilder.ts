@@ -426,7 +426,10 @@ export class SqlBuilder {
         await Filter.translateCustomWhere(
           await Filter.fromEntityFilter(
             query.from.metadata,
-            query.from.metadata.options.backendPrefilter
+            //can be a function, fromEntityFilter silently ignores functions
+            await Filter.resolve(
+              query.from.metadata.options.backendPrefilter as any
+            )
           ),
           query.from.metadata,
           remult

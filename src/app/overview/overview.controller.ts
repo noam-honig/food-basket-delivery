@@ -417,6 +417,9 @@ export class OverviewController {
 
   @BackendMethod({ allowed: Roles.overview })
   static async validateNewSchema(id: string) {
+    //the id is concatenated into sql as the schema name
+    if (typeof id !== 'string' || !id || validSchemaName(id) !== id)
+      return 'מזהה לא תקין'
     let x = await remult.repo(SitesEntity).findId(id)
     if (x) {
       return 'מזהה כבר קיים'

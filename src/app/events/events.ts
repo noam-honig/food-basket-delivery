@@ -551,6 +551,7 @@ export function mapFieldMetadataToFieldRef(
 }
 @Entity<volunteersInEvent>('volunteersInEvent', {
   allowApiCrud: Allow.authenticated,
+  allowApiInsert: [Roles.admin, Roles.distCenterAdmin],
   allowApiDelete: false,
   apiPrefilter: () => ({
     helper: !remult.isAllowed([Roles.admin, Roles.distCenterAdmin])
@@ -572,7 +573,9 @@ export function mapFieldMetadataToFieldRef(
 export class volunteersInEvent extends IdEntity {
   @Fields.string()
   eventId: string
-  @Field(() => HelpersBase)
+  @Field(() => HelpersBase, {
+    allowApiUpdate: [Roles.admin, Roles.distCenterAdmin]
+  })
   helper: HelpersBase
 
   @Fields.string<volunteersInEvent>({

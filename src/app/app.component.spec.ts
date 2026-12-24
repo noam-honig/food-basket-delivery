@@ -23,6 +23,8 @@ import {
   FamilyDeliveries
 } from './families/FamilyDeliveries'
 import { validSchemaName } from './sites/sites'
+import { remult as globalRemult } from 'remult'
+import { Roles } from './auth/roles'
 import { MergeFamiliesComponent } from './merge-families/merge-families.component'
 import { FamilyStatus } from './families/FamilyStatus'
 import { parseAddress, Families, parseUrlInAddress } from './families/families'
@@ -42,7 +44,14 @@ describe('AppComponent', () => {
   let afd: SqlDefs<ActiveFamilyDeliveries>
   let fd: SqlDefs<FamilyDeliveries>
   var sql = new SqlBuilder()
+  let prevUser: typeof globalRemult.user
+  afterEach(() => {
+    globalRemult.user = prevUser
+  })
   beforeEach(async () => {
+    //queries on families are restricted according to the current user
+    prevUser = globalRemult.user
+    globalRemult.user = { id: 'admin', name: 'admin', roles: [Roles.admin] }
     sql = new SqlBuilder()
     f = SqlFor(remult.repo(Families))
     afd = SqlFor(remult.repo(ActiveFamilyDeliveries))

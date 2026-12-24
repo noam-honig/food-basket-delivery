@@ -13,7 +13,7 @@ import { Remult, Entity, SqlDatabase, remult } from 'remult'
 import { Helpers } from '../helpers/helpers'
 
 import { initSchema } from './initSchema'
-import { Sites } from '../sites/sites'
+import { checkSchemaName, Sites } from '../sites/sites'
 import { SqlBuilder, SqlFor } from '../model-shared/SqlBuilder'
 
 import { ConnectionOptions } from 'tls'
@@ -118,13 +118,16 @@ export async function serverInit() {
     }
     Sites.initOnServer()
 
-    Sites.getDataProviderForOrg = (org) =>
-      new SqlDatabase(
+    Sites.getDataProviderForOrg = (org) => {
+      //the schema name is concatenated into `set search_path`, so it must never be an unverified value
+      if (!Sites.isValidOrganization(org)) throw new Error('Invalid site')
+      return new SqlDatabase(
         new PostgresDataProvider(pool, {
           caseInsensitiveIdentifiers: true,
-          schema: org
+          schema: checkSchemaName(org)
         })
       )
+    }
     const schemas = new Map<string, { promise: Promise<void> }>()
     return {
       dataSource: async (y: Remult) => {
@@ -145,7 +148,7 @@ export async function serverInit() {
         return new SqlDatabase(
           new PostgresDataProvider(pool, {
             caseInsensitiveIdentifiers: true,
-            schema: org
+            schema: checkSchemaName(org)
           })
         )
       },
@@ -168,7 +171,7 @@ export async function serverInit() {
           let db = new SqlDatabase(
             new PostgresDataProvider(pool, {
               caseInsensitiveIdentifiers: true,
-              schema: s
+              schema: checkSchemaName(s)
             })
           )
           let h = await SqlFor(remult.repo(Helpers))
@@ -273,7 +276,7 @@ async function InitSpecificSchema(pool: Pool, s: string) {
   let db = new SqlDatabase(
     new PostgresDataProvider(pool, {
       caseInsensitiveIdentifiers: true,
-      schema: s
+      schema: checkSchemaName(s)
     })
   )
   remult.dataProvider = db
@@ -292,6 +295,7 @@ async function InitSpecificSchema(pool: Pool, s: string) {
 }
 
 export async function verifySchemaExistance(pool: Pool, s: string) {
+  checkSchemaName(s)
   let db = new PostgresDataProvider(pool)
   let exists = await db
     .createCommand()

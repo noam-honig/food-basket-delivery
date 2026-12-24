@@ -52,6 +52,7 @@ function init() {
         if (initSettings.disableSchemaInit) {
           //SqlDatabase.LogToConsole = true;
         }
+        if (!Sites.isValidOrganization('test')) Sites.addSchema('test')
         let dp = Sites.getDataProviderForOrg('test')
         sql = <any>dp
         remult.dataProvider = dp

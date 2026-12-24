@@ -1365,7 +1365,8 @@ export class Families extends IdEntity {
       })
     }
 
-    if (!$or) {
+    //an empty $or is treated as no filter at all
+    if ($or.length === 0) {
       return { id: [] }
     }
     return { $or }
@@ -1375,9 +1376,11 @@ export class Families extends IdEntity {
     return remult.repo(FamiliesWithoutUserRestrictions).findId(id)
   }
   static async getFamilyByShortUrl(url: string): Promise<Families> {
+    //families without a link have an empty key, so an empty url must not match
+    if (typeof url !== 'string' || url.length < 10) return undefined
     return await remult
       .repo(FamiliesWithoutUserRestrictions)
-      .findFirst({ shortUrlKey: url, status: FamilyStatus.Active })
+      .findFirst({ shortUrlKey: [url], status: FamilyStatus.Active })
   }
   async createSelfOrderMessage() {
     if (!this.shortUrlKey) {
@@ -1660,7 +1663,8 @@ class dateInput {
   backendPrefilter: () => undefined,
   dbName: 'families'
 })
-class FamiliesWithoutUserRestrictions extends Families {}
+//for backend code that already verified access in another way - it has no api
+export class FamiliesWithoutUserRestrictions extends Families {}
 /*
 --update latetzafon.helpers set internalcomment='מצפון'
 with zf as (select * from latetzafon.families ff where ff."groups" like '%עובר למרכז%')

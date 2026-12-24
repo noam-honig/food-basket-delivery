@@ -350,6 +350,7 @@ export class RegisterToEvent {
           }))
       })
     if (site) {
+      if (!Sites.isValidOrganization(site)) throw 'Invalid site'
       let dp = Sites.getDataProviderForOrg(site)
 
       remult.dataProvider = dp

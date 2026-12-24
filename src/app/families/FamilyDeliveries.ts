@@ -19,6 +19,7 @@ import {
 import { BasketType } from './BasketType'
 import {
   Families,
+  FamiliesWithoutUserRestrictions,
   autocompleteResult,
   iniFamilyDeliveriesInFamiliesCode,
   parseUrlInAddress
@@ -159,7 +160,9 @@ async function documentChange(fd: FamilyDeliveries, deleted = false) {
 
         if (self.$.courier.valueChanged()) {
           if (remult.context.getSite() === 'bian') {
-            const f = await repo(Families).findId(self.family)
+            const f = await repo(FamiliesWithoutUserRestrictions).findId(
+              self.family
+            )
             if (f.iDinExcel.startsWith('m:')) {
               updateMondayBasedOnDriver(
                 Number(f.iDinExcel.substring(2)),
@@ -176,7 +179,9 @@ async function documentChange(fd: FamilyDeliveries, deleted = false) {
                 self.courier?.id === remult.user.id &&
                 self.deliverStatus.IsAResultStatus()
               ) {
-                const fam = await remult.repo(Families).findId(self.family)
+                const fam = await remult
+                  .repo(FamiliesWithoutUserRestrictions)
+                  .findId(self.family)
                 if (fam.iDinExcel) {
                   const eshelUrl = `https://ok-rsoft.com/EshelIT.Service.Phone/IVRDriverConfirmation.aspx?cphone=${
                     self.courier.phone
@@ -227,7 +232,9 @@ async function documentChange(fd: FamilyDeliveries, deleted = false) {
         self.$.deliverStatus.originalValue &&
         self.$.deliverStatus.originalValue.IsAResultStatus()
       ) {
-        let f = await remult.repo(Families).findId(self.family)
+        let f = await remult
+          .repo(FamiliesWithoutUserRestrictions)
+          .findId(self.family)
         if (f) f.updateDelivery(self)
       }
       if (self.isNew() && !self._disableMessageToUsers) {
@@ -242,7 +249,9 @@ async function documentChange(fd: FamilyDeliveries, deleted = false) {
     ) {
       const s = await remult.context.getSettings()
       if (s.webhookUrl) {
-        const f = await remult.repo(Families).findId(self.family)
+        const f = await remult
+          .repo(FamiliesWithoutUserRestrictions)
+          .findId(self.family)
         const h = await self.$.courier.load()
         const images = await remult
           .repo(DeliveryImage)
@@ -279,6 +288,17 @@ export class FamilyDeliveries extends IdEntity {
     )
   }
   disableRouteReCalc = false
+  private static async canViewFamilyImages(family: string, delivery: string) {
+    if (typeof family !== 'string' || typeof delivery !== 'string') return false
+    if (!family || !delivery) return false
+    return (
+      (await remult.repo(FamilyDeliveries).count({
+        id: [delivery],
+        family: [family],
+        $and: [FamilyDeliveries.isAllowedForUser()]
+      })) > 0
+    )
+  }
   @BackendMethod<FamilyDeliveries>({
     allowed: Allow.authenticated
   })
@@ -286,11 +306,8 @@ export class FamilyDeliveries extends IdEntity {
     family: string,
     delivery: string
   ): Promise<ImageInfo[]> {
-    if (!Roles.distCenterAdmin) {
-      let d = await remult.repo(FamilyDeliveries).findId(delivery)
-      if (d.courier?.id != (await remult.context.getCurrentUser())?.id)
-        return []
-    }
+    if (!(await FamilyDeliveries.canViewFamilyImages(family, delivery)))
+      return []
     let r = (
       await remult.repo(FamilyImage).find({ where: { familyId: family } })
     ).map(({ image }) => ({ image } as ImageInfo))
@@ -304,11 +321,8 @@ export class FamilyDeliveries extends IdEntity {
     family: string,
     delivery: string
   ): Promise<boolean> {
-    if (!Roles.distCenterAdmin) {
-      let d = await remult.repo(FamilyDeliveries).findId(delivery)
-      if (d.courier?.id != (await remult.context.getCurrentUser())?.id)
-        return false
-    }
+    if (!(await FamilyDeliveries.canViewFamilyImages(family, delivery)))
+      return false
     let r = (await remult.repo(FamilyImage).count({ familyId: family })) > 0
     return r
   }
@@ -813,7 +827,8 @@ export class FamilyDeliveries extends IdEntity {
     sqlExpression: async (selfDefs) => {
       let sql = new SqlBuilder()
       let self = SqlFor(selfDefs)
-      let f = SqlFor(remult.repo(Families))
+      //access is determined by the delivery - using Families here would also cause an infinite loop for callers
+      let f = SqlFor(remult.repo(FamiliesWithoutUserRestrictions))
       return sql.columnInnerSelect(self, {
         from: f,
         select: () => [f.socialWorker],
@@ -828,7 +843,8 @@ export class FamilyDeliveries extends IdEntity {
     sqlExpression: async (selfDefs) => {
       let sql = new SqlBuilder()
       let self = SqlFor(selfDefs)
-      let f = SqlFor(remult.repo(Families))
+      //access is determined by the delivery - using Families here would also cause an infinite loop for callers
+      let f = SqlFor(remult.repo(FamiliesWithoutUserRestrictions))
       return sql.columnInnerSelect(self, {
         from: f,
         select: () => [f.internalComment],

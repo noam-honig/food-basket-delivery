@@ -34,7 +34,7 @@ import { isPhoneValidForIsrael, Phone } from '../model-shared/phone'
 
 import { Roles } from '../auth/roles'
 
-import { getLang } from '../sites/sites'
+import { getLang, Sites } from '../sites/sites'
 import { AddressHelper, Location } from '../shared/googleApiHelpers'
 import { routeStats } from '../asign-family/route-strategy'
 import { ApplicationSettings, getSettings } from '../manage/ApplicationSettings'
@@ -337,7 +337,11 @@ export class HelpersBase extends IdEntity {
         self.realStoredPassword = await Helpers.generateHash(self.password)
         self.passwordChangeDate = new Date()
       }
-      if (self.isNew() && (await remult.repo(Helpers).count()) == 0) {
+      if (
+        self.isNew() &&
+        !Sites.isOverviewSchema() &&
+        (await remult.repo(Helpers).count()) == 0
+      ) {
         self.admin = true
       }
       if (self.$.phone.valueChanged() || self.isNew()) {
