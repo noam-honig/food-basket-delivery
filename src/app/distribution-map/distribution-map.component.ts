@@ -4,6 +4,7 @@ import { Component, OnInit, ViewChild, OnDestroy } from '@angular/core'
 
 import { DialogService, DestroyHelper } from '../select-popup/dialog'
 import { polygonContains } from '../shared/googleApiHelpers'
+import { MIN_POLYGON_POINTS, PolygonSketch } from './polygon-sketch'
 
 import { Route } from '@angular/router'
 
@@ -110,6 +111,7 @@ export class DistributionMap implements OnInit, OnDestroy {
 
   destroyHelper = new DestroyHelper()
   ngOnDestroy(): void {
+    this.stopDrawing()
     this.destroyHelper.destroy()
   }
   static route: Route = {
@@ -134,39 +136,65 @@ export class DistributionMap implements OnInit, OnDestroy {
   }
   selectDeliveries() {
     this.drawing = true
+    this.stopDrawing(false)
     if (this.activePolygon) {
       this.activePolygon.setMap(null)
+      this.activePolygon = undefined
     }
-    let dm = new google.maps.drawing.DrawingManager({
-      drawingMode: google.maps.drawing.OverlayType.POLYGON,
-      drawingControl: false,
-      polygonOptions: {
-        editable: true
-      }
-    })
-
-    google.maps.event.addListener(
-      dm,
-      'polygoncomplete',
-      (polygon: google.maps.Polygon) => {
-        this.activePolygon = polygon
-        // let bounds = polygonGetBounds(polygon);
-        // let j = bounds.toJSON();
-        // console.log(j, bounds);
-
-        this.drawing = false
-
-        this.calcSelectedDeliveries()
-        polygon.addListener('mouseup', () => {
-          this.calcSelectedDeliveries()
-        })
-
-        dm.setDrawingMode(null)
-      }
+    this.selectedDeliveries = []
+    this.sketch = new PolygonSketch<google.maps.LatLng>((point) =>
+      this.addDrawVertex(point)
     )
-    dm.setMap(this.map)
+    this.map.setOptions({ disableDoubleClickZoom: true })
+    this.drawListeners.push(
+      this.map.addListener('click', (event: google.maps.MapMouseEvent) => {
+        if (!this.drawing || !event.latLng) return
+        this.sketch.click(event.latLng)
+      }),
+      this.map.addListener('dblclick', (event: google.maps.MapMouseEvent) => {
+        if (!this.drawing || !event.latLng) return
+        if (this.sketch.doubleClick(event.latLng)) this.finishDrawing()
+      })
+    )
+  }
+  private addDrawVertex(latLng: google.maps.LatLng) {
+    if (!this.activePolygon) {
+      this.activePolygon = new google.maps.Polygon({
+        map: this.map,
+        paths: [latLng],
+        editable: false,
+        clickable: false
+      })
+      return
+    }
+    this.activePolygon.getPath().push(latLng)
+  }
+  private finishDrawing() {
+    const path = this.activePolygon?.getPath()
+    if (!this.activePolygon || !path || path.getLength() < MIN_POLYGON_POINTS)
+      return
+    this.activePolygon.setOptions({ editable: true, clickable: true })
+    this.drawing = false
+    this.calcSelectedDeliveries()
+    this.activePolygon.addListener('mouseup', () => {
+      this.calcSelectedDeliveries()
+    })
+    const update = () => this.calcSelectedDeliveries()
+    path.addListener('set_at', update)
+    path.addListener('insert_at', update)
+    path.addListener('remove_at', update)
+    this.stopDrawing(false)
+  }
+  private stopDrawing(resetDrawingFlag = true) {
+    this.sketch?.dispose()
+    for (const listener of this.drawListeners) listener.remove()
+    this.drawListeners = []
+    this.map?.setOptions({ disableDoubleClickZoom: false })
+    if (resetDrawingFlag) this.drawing = false
   }
   activePolygon: google.maps.Polygon
+  private sketch: PolygonSketch<google.maps.LatLng>
+  private drawListeners: google.maps.MapsEventListener[] = []
 
   mapVisible = true
   mapInit = false

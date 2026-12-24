@@ -1,3 +1,4 @@
 export const environment = {
-  production: true
+  production: true,
+  googleMapsBrowserKey: 'AIzaSyCJLoXbAINvCe27fNVEDabaJP18PbjpjIU'
 }

@@ -282,9 +282,6 @@ serverInit().then(async ({ dataSource, initDatabase }) => {
           .toString()
           .replace(/!TITLE!/g, x)
           .replace('/*!SITE!*/', 'multiSite=' + Sites.multipleSites)
-        let key = process.env.GOOGLE_MAP_JAVASCRIPT_KEY
-        if (!key) key = 'AIzaSyDbGtO6VwaRqGoduRaGjSAB15mZPiPt9mM' //default key to use only for development
-        result = result.replace(/GOOGLE_MAP_JAVASCRIPT_KEY/g, key)
         if (org == 'test1' || org == 'uga') {
           result = result.replace(
             '<!--ANOTHER_GOOGLE_TAG_MANAGER-->',

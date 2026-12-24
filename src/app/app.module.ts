@@ -7,6 +7,8 @@ import { BrowserAnimationsModule } from '@angular/platform-browser/animations'
 import { NgModule, APP_INITIALIZER, ErrorHandler } from '@angular/core'
 import { AppRoutingModule, routes } from './app-routing.module'
 import { AppComponent, routeMap } from './app.component'
+import { environment } from '../environments/environment'
+import { loadGoogleMaps } from './load-google-maps'
 import { CommonUIElementsModule } from './common-ui-elements'
 import { MaterialModule } from './shared/material.module'
 import { BaseChartDirective } from 'ng2-charts'
@@ -280,6 +282,11 @@ export class MyHammerConfig extends HammerGestureConfig {
       provide: APP_INITIALIZER,
       deps: [TokenService, SettingsService, Remult, HttpClient],
       useFactory: initApp,
+      multi: true
+    },
+    {
+      provide: APP_INITIALIZER,
+      useFactory: () => () => loadGoogleMaps(environment.googleMapsBrowserKey),
       multi: true
     },
     {

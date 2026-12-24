@@ -3,7 +3,8 @@
 // The list of file replacements can be found in `angular.json`.
 
 export const environment = {
-  production: false
+  production: false,
+  googleMapsBrowserKey: 'AIzaSyB7UljQwE5KmrXD_oiOkJW7u3b9ks7ePpw'
 }
 
 /*

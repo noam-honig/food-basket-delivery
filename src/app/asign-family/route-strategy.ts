@@ -1,5 +1,6 @@
 import { ActiveFamilyDeliveries } from '../families/FamilyDeliveries'
-import { remult, UrlBuilder } from 'remult'
+import { remult } from 'remult'
+import { requestComputeRoutes } from '../shared/routes-api'
 import { use, ValueListFieldType } from '../translate'
 import {
   Location,
@@ -104,32 +105,18 @@ export async function getRouteInfo(
   destinationLongLat: string
 ) {
   if (families.length > 25) return {}
-  let u = new UrlBuilder('https://maps.googleapis.com/maps/api/directions/json')
-
-  let waypoints = 'optimize:' + (optimize ? 'true' : 'false')
-  let addresses = []
-  families.forEach((f) => {
-    if (f.location) waypoints += '|' + toLongLat(f.location)
-    addresses.push(f.address)
-  })
-  let args = {
-    origin: startLongLat,
-    destination: destinationLongLat,
-    waypoints: waypoints,
-    language: getLang().languageCode,
-    key: process.env.GOOGLE_GECODE_API_KEY
-  }
-  u.addObject(args)
-
-  let r = await (await fetch(u.url)).json()
-  if (!r || r.status != 'OK') {
-    let status = 'no response'
-    if (r && r.status) {
-      status = r.status
-    }
-    console.error('error in google route api', status, r, u.url)
-  }
-  return r
+  const waypoints = families
+    .filter((f) => f.location)
+    .map((f) => toLongLat(f.location))
+  return requestComputeRoutes(
+    waypoints,
+    startLongLat,
+    destinationLongLat,
+    optimize,
+    process.env.GOOGLE_GECODE_API_KEY,
+    (url, init) => fetch(url, init),
+    getLang().languageCode
+  )
 }
 export async function optimizeRoute(
   helper: Helpers,
@@ -266,7 +253,7 @@ export async function optimizeRoute(
         i++
       }
     })
-    var legs: any[] = strategy.args.legsForDistance(r.routes[0].legs)
+    var legs: any[] = strategy.args.legsForDistance(r.routes[0].legs as any)
     for (let i = 0; i < legs.length; i++) {
       let l = legs[i]
       result.stats.totalKm += l.distance.value
