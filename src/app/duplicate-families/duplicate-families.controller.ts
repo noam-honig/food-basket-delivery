@@ -8,10 +8,11 @@ import { FamilyStatus } from '../families/FamilyStatus'
 import { getSettings } from '../manage/ApplicationSettings'
 
 import { ActiveFamilyDeliveries } from '../families/FamilyDeliveries'
+import { Roles } from '../auth/roles.js'
 
 export class DuplicateFamiliesController {
   @BackendMethod({
-    allowed: true,
+    allowed: Roles.admin,
     paramTypes: [Object]
   })
   static async familiesInSameAddress(compare: {
