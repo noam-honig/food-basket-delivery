@@ -267,15 +267,27 @@ export class HelpersBase extends IdEntity {
             remult.isAllowed(Roles.distCenterAdmin)
           )
             canUpdate = true
-          if (!self.realStoredPassword && self.realStoredPassword.length == 0)
-            //it's the first time I'm setting the password
-            canUpdate = true
           if (
             [self.$.admin, self.$.distCenterAdmin, self.$.password].filter(
               (x) => x.valueChanged()
             ).length == 0
           )
             canUpdate = true
+          //the first password can only be set after verifying a code that was sent to the user's phone
+          if (
+            self.$.password.valueChanged() &&
+            !self.$.realStoredPassword.originalValue &&
+            self.userRequiresPassword() &&
+            !self._loginCodeVerified &&
+            !(await remult.context.getSettings()).enableOtp
+          )
+            canUpdate = false
+          //a session from before a promotion can't be used to take over the promoted user
+          if (
+            (self.$.password.valueChanged() || self.$.phone.valueChanged()) &&
+            self.sessionIsMissingRoles()
+          )
+            canUpdate = false
         } else {
           if (remult.isAllowed(Roles.admin)) canUpdate = true
 
@@ -336,6 +348,9 @@ export class HelpersBase extends IdEntity {
         //throw self.password.metadata.caption + " - " + self.password.validationError;
         self.realStoredPassword = await Helpers.generateHash(self.password)
         self.passwordChangeDate = new Date()
+      } else if (self.wasPromoted()) {
+        //until now anyone who knew the phone number could sign in and set a password
+        self.realStoredPassword = ''
       }
       if (
         self.isNew() &&
@@ -409,6 +424,19 @@ export class HelpersBase extends IdEntity {
       })
     }
   },
+  //runs before saving, also in the browser - unlike `saving` that only runs on the server
+  validation: async (self) => {
+    if (isBackend() || !self.wasPromoted()) return
+    const { evil } = await import('./init-context')
+    if (
+      !(await evil.YesNoPromise(
+        getLang()
+          .confirmPromotion.replace('!NAME!', () => self.name)
+          .replace('!PHONE!', () => self.phone?.displayValue)
+      ))
+    )
+      throw getLang().promotionCanceled
+  },
   apiPrefilter: () => ({
     id: !remult.authenticated() ? [] : undefined,
     allowedIds: !remult.isAllowed([
@@ -421,12 +449,15 @@ export class HelpersBase extends IdEntity {
   })
 })
 export class Helpers extends HelpersBase {
-  static async generateHash(password: string) {
-    return await (await import('password-hash')).generate(password)
+  //implemented in server/password-hash.ts and set in serverInit
+  static generateHash: (password: string) => Promise<string> = async () => {
+    throw new Error('Only available on the server')
   }
-  static async verifyHash(password: string, hash: string) {
-    return (await import('password-hash')).verify(password, hash)
-  }
+  static verifyHash: (password: string, hash: string) => Promise<boolean> =
+    async () => {
+      throw new Error('Only available on the server')
+    }
+  static hashNeedsUpgrade: (hash: string) => boolean = () => false
 
   async getHelper(): Promise<Helpers> {
     return this
@@ -653,10 +684,44 @@ export class Helpers extends HelpersBase {
     return r
   }
 
+  /** the user is about to get permissions that require a password, and didn't require one before */
+  wasPromoted() {
+    if (this.isNew() || !this.userRequiresPassword()) return false
+    const f = this.$
+    return !(
+      [
+        f.admin,
+        f.distCenterAdmin,
+        f.familyAdmin,
+        f.labAdmin,
+        f.isIndependent
+      ].some(
+        (f) => f.originalValue
+      ) ||
+      (f.caller.originalValue && getSettings().usingCallModule)
+    )
+  }
+  /** the current user has more permissions than the ones he signed in with */
+  sessionIsMissingRoles() {
+    const f = this.$
+    const { isSytemForMlt, usingCallModule } = getSettings()
+    const missing = (field: { originalValue: boolean }, ...roles: string[]) =>
+      field.originalValue && !remult.isAllowed(roles)
+    return (
+      missing(f.admin, Roles.admin, Roles.overview) ||
+      missing(f.distCenterAdmin, Roles.distCenterAdmin) ||
+      missing(f.familyAdmin, Roles.familyAdmin) ||
+      (usingCallModule && missing(f.caller, Roles.callPerson)) ||
+      (isSytemForMlt &&
+        (missing(f.labAdmin, Roles.lab) ||
+          missing(f.isIndependent, Roles.indie)))
+    )
+  }
   userRequiresPassword() {
     return (
       this.admin ||
       this.distCenterAdmin ||
+      this.familyAdmin ||
       this.labAdmin ||
       this.isIndependent ||
       (this.caller && getSettings().usingCallModule)
@@ -773,6 +838,7 @@ export class Helpers extends HelpersBase {
   lastDeliveryDate: Date
 
   _disableOnSavingRow = false
+  _loginCodeVerified = false
   _disableDuplicateCheck = false
   public static emptyPassword = 'password'
 

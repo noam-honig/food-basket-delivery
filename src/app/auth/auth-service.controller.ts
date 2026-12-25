@@ -7,19 +7,43 @@ import { Sites } from '../sites/sites'
 import { ApplicationSettings, getSettings } from '../manage/ApplicationSettings'
 import { Phone } from '../model-shared/phone'
 import { SendSmsUtils } from '../asign-family/send-sms-action'
+import { loginCodes, passwordAttempts } from './login-codes'
 
-const otps = new Map<string, { otp: string; expire: Date }>()
-function getOtp(userId: string) {
-  const otp = otps.get(userId)
-  if (!otp || otp.expire < new Date()) return undefined
-  return otp.otp
-}
-function generateRandomSixDigitNumber() {
-  // Generate a random number between 100,000 (inclusive) and 1,000,000 (exclusive)
-  const min = 100000
-  const max = 1000000
-  const randomNumber = Math.floor(Math.random() * (max - min)) + min
-  return randomNumber.toString()
+/** returns undefined when the user entered a valid code, otherwise the result to return to the user */
+async function requireLoginCode(
+  h: Helpers,
+  otp: string,
+  settings: ApplicationSettings
+): Promise<loginResult> {
+  if (otp) {
+    const result = loginCodes.verify(h.id, otp)
+    if (result === 'ok') return undefined
+    return {
+      requireToSetOtp: true,
+      requiredToSetPasswordReason:
+        result === 'wrong'
+          ? settings.lang.loginCodeWrong
+          : settings.lang.loginCodeExpired
+    }
+  }
+  const { code, tooManyCodes } = loginCodes.create(h.id)
+  if (tooManyCodes)
+    return {
+      requireToSetOtp: true,
+      requiredToSetPasswordReason: settings.lang.loginCodeTooManyCodes
+    }
+  if (code) {
+    if (process.env.DEV_MODE) console.log({ otp: code })
+    const message = settings.lang.loginCodeSmsText
+      .replace('!ORG!', () => settings.organisationName)
+      .replace('!CODE!', code)
+    await new SendSmsUtils()
+      .sendSms(h.phone.thePhone, message + ' \n\n@sal.hagai.co #' + code, h, {
+        hideInHistory: code
+      })
+      .then((x) => console.log('sent', x))
+  }
+  return { requireToSetOtp: true }
 }
 export class AuthServiceController {
   @BackendMethod({ allowed: true, paramTypes: [String] })
@@ -61,29 +85,8 @@ export class AuthServiceController {
     remult.user = result
     if (settings.enableOtp) {
       if (h.userRequiresPassword()) {
-        if (!args.otp) {
-          var d = new Date()
-          d.setMinutes(d.getMinutes() + 5)
-          const otp = generateRandomSixDigitNumber()
-          console.log({ otp })
-          await new SendSmsUtils()
-            .sendSms(
-              h.phone.thePhone,
-              `הקוד לכניסה ל${settings.organisationName} הוא: ` +
-                otp +
-                ' \n\n@sal.hagai.co #' +
-                otp,
-              h
-            )
-            .then((x) => console.log('sent', x))
-          otps.set(h.id, { otp: otp, expire: d })
-          r.requireToSetOtp = true
-          return r
-        } else if (args.otp !== getOtp(h.id)) {
-          r.requireToSetOtp = true
-          r.requiredToSetPasswordReason = 'קוד שגוי'
-          return r
-        }
+        const codeResult = await requireLoginCode(h, args.otp, settings)
+        if (codeResult) return codeResult
       }
     } else {
       let userHasPassword = h.realStoredPassword.length > 0
@@ -92,10 +95,26 @@ export class AuthServiceController {
         return r
       }
       if (userHasPassword && args.password) {
+        if (!passwordAttempts.tryStart(h.id)) {
+          r.invalidPassword = true
+          r.requiredToSetPasswordReason = settings.lang.tooManyWrongPasswords
+          return r
+        }
         if (!(await Helpers.verifyHash(args.password, h.realStoredPassword))) {
           r.invalidPassword = true
           return r
         }
+        passwordAttempts.clear(h.id)
+        //saved at the end of a successful sign in
+        if (Helpers.hashNeedsUpgrade(h.realStoredPassword))
+          h.realStoredPassword = await Helpers.generateHash(args.password)
+      }
+
+      if (!userHasPassword && h.userRequiresPassword()) {
+        //otherwise anyone who knows the phone number could set the first password
+        const codeResult = await requireLoginCode(h, args.otp, settings)
+        if (codeResult) return codeResult
+        h._loginCodeVerified = true
       }
 
       if (args.newPassword) {
@@ -156,6 +175,7 @@ export class AuthServiceController {
 
     h.lastSignInDate = new Date()
     await h.save()
+    loginCodes.clear(h.id)
     return { authToken: await buildToken(result, settings) }
   }
   @BackendMethod({ allowed: Allow.authenticated, blockUser: false })
@@ -166,6 +186,12 @@ export class AuthServiceController {
     let newInfo = await buildHelperUserInfo(h)
     if (remult.isAllowed(Roles.smsSignIn))
       newInfo.roles = [Sites.getOrgRole(), Roles.smsSignIn]
+    //a volunteer signs in with a phone number only - when promoted, they need to sign in again
+    if (
+      h.userRequiresPassword() &&
+      newInfo.roles.some((role) => !remult.user.roles?.includes(role))
+    )
+      return undefined
     return buildToken(newInfo, await remult.context.getSettings())
   }
 

@@ -4312,5 +4312,45 @@
   "youVeRegisteredTo": {
     "google": "You signed up for",
     "valueInCode": "נרשמתם ל"
+  },
+  "loginCodeCaption": {
+    "google": "Code received by SMS",
+    "valueInCode": "קוד שהתקבל בSMS"
+  },
+  "loginCodeSmsText": {
+    "google": "Your code for signing in to !ORG! is: !CODE!",
+    "valueInCode": "הקוד לכניסה ל!ORG! הוא: !CODE!"
+  },
+  "loginCodeWrong": {
+    "google": "Incorrect code",
+    "valueInCode": "קוד שגוי"
+  },
+  "loginCodeExpired": {
+    "google": "This code is no longer valid. To get a new one, leave the code empty and click sign in",
+    "valueInCode": "הקוד אינו בתוקף. לקבלת קוד חדש יש להשאיר את שדה הקוד ריק וללחוץ על כניסה"
+  },
+  "loginCodeTooManyCodes": {
+    "google": "Too many codes were sent, please try again in an hour",
+    "valueInCode": "נשלחו יותר מדי קודים, יש לנסות שוב בעוד שעה"
+  },
+  "tooManyWrongPasswords": {
+    "google": "Too many wrong passwords. Please try again in 20 minutes, or ask an admin to unlock the sign in",
+    "valueInCode": "יותר מדי ניסיונות עם סיסמה שגויה. יש לנסות שוב בעוד 20 דקות, או לבקש ממנהל לשחרר את החסימה"
+  },
+  "unlockSignIn": {
+    "google": "Unlock sign in",
+    "valueInCode": "שחרור חסימת כניסה"
+  },
+  "signInUnlocked": {
+    "google": "Sign in was unlocked",
+    "valueInCode": "חסימת הכניסה שוחררה"
+  },
+  "confirmPromotion": {
+    "google": "The permissions of !NAME! require a password. The existing password will be deleted, and a code for setting a new one will be sent to !PHONE!. Is this the right phone number?",
+    "valueInCode": "ההרשאות של !NAME! מחייבות סיסמה. הסיסמה הקיימת תימחק, וקוד לקביעת סיסמה חדשה יישלח לטלפון !PHONE!. האם זה הטלפון הנכון?"
+  },
+  "promotionCanceled": {
+    "google": "The change of permissions was not saved",
+    "valueInCode": "השינוי בהרשאות לא נשמר"
   }
 }

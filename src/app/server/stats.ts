@@ -1,6 +1,7 @@
 import { Entity, Field, IdEntity, Fields } from 'remult'
 
 @Entity<MemoryStats>('memoryStats', {
+  allowApiCrud: false,
   defaultOrderBy: {
     stamp: 'desc'
   }

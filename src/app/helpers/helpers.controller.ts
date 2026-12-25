@@ -9,6 +9,7 @@ import { Sites } from '../sites/sites'
 import { SendSmsUtils } from '../asign-family/send-sms-action'
 
 import { getLang } from '../sites/sites'
+import { clearSignInLimits } from '../auth/login-codes'
 
 export class HelpersController {
   @BackendMethod({ allowed: Roles.admin })
@@ -19,7 +20,15 @@ export class HelpersController {
       .forEach(async (h) => {
         h.realStoredPassword = ''
         await h.save()
+        clearSignInLimits(h.id)
       })
+  }
+  /** for users that were blocked because of too many login codes or wrong passwords */
+  @BackendMethod({ allowed: Roles.admin })
+  static async unlockSignIn(helperId: string) {
+    const h = await remult.repo(Helpers).findId(helperId)
+    if (!h) throw getLang().userNotFound
+    clearSignInLimits(h.id)
   }
   @BackendMethod({ allowed: Roles.admin })
   static async invalidatePassword(helperId: string) {

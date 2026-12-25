@@ -41,7 +41,7 @@ export class LoginComponent implements OnInit, AfterViewInit {
   @Field(() => Phone, { translation: (l) => l.phone, valueType: Phone })
   phone: Phone
   @Fields.string({
-    translation: (l) => 'קוד שהתקבל בSMS',
+    translation: (l) => l.loginCodeCaption,
     inputType: 'tel'
   })
   otp: string
@@ -157,12 +157,18 @@ export class LoginComponent implements OnInit, AfterViewInit {
       this.loginResult.requireToSetOtp
     ) {
       this.setState(this.passwordState)
-      if (this.loginResult.requiredToSetPasswordReason)
+      if (this.loginResult.requiredToSetPasswordReason) {
+        //signing in with an empty code sends a new one
+        this.otp = ''
         this.dialog.Error(this.loginResult.requiredToSetPasswordReason)
+      }
       return
     }
     if (this.loginResult.invalidPassword) {
-      this.dialog.Error(this.settings.lang.WrongPassword)
+      this.dialog.Error(
+        this.loginResult.requiredToSetPasswordReason ||
+          this.settings.lang.WrongPassword
+      )
       if (this.loginState != this.passwordState) {
         this.setState(this.phoneState)
         this.stepper.previous()
@@ -191,6 +197,7 @@ export class LoginComponent implements OnInit, AfterViewInit {
       return
     }
     this.password = ''
+    this.otp = ''
     this.newPassword = ''
     this.confirmPassword = ''
     this.confirmEula = false

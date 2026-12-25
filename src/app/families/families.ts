@@ -182,32 +182,6 @@ declare type factoryFor<T> = {
           await fd.save()
         }
       }
-    } else if (!isBackend()) {
-      let statusChangedOutOfActive =
-        self.$.status.valueChanged() && self.status != FamilyStatus.Active
-      if (statusChangedOutOfActive) {
-        let activeDeliveries = remult.repo(ActiveFamilyDeliveries).query({
-          where: {
-            family: self.id,
-            deliverStatus: DeliveryStatus.isNotAResultStatus()
-          }
-        })
-        if ((await activeDeliveries.count()) > 0) {
-          if (
-            await evil.YesNoPromise(
-              getLang().thisFamilyHas +
-                ' ' +
-                (await activeDeliveries.count()) +
-                ' ' +
-                getLang().deliveries_ShouldWeDeleteThem
-            )
-          ) {
-            for await (const d of activeDeliveries) {
-              await d.delete()
-            }
-          }
-        }
-      }
     }
     recordChanges(self, {
       excludeColumns: (f) => [
@@ -225,6 +199,36 @@ declare type factoryFor<T> = {
         f.shortUrlKey
       ]
     })
+  },
+  //runs before saving, also in the browser - unlike `saving` that only runs on the server
+  validation: async (self) => {
+    if (isBackend() || self.isNew()) return
+    let statusChangedOutOfActive =
+      self.$.status.valueChanged() && self.status != FamilyStatus.Active
+    if (statusChangedOutOfActive) {
+      let activeDeliveries = remult.repo(ActiveFamilyDeliveries).query({
+        where: {
+          //`[value]`, because an undefined value is ignored and would match the deliveries of all families
+          family: [self.id],
+          deliverStatus: DeliveryStatus.isNotAResultStatus()
+        }
+      })
+      if ((await activeDeliveries.count()) > 0) {
+        if (
+          await evil.YesNoPromise(
+            getLang().thisFamilyHas +
+              ' ' +
+              (await activeDeliveries.count()) +
+              ' ' +
+              getLang().deliveries_ShouldWeDeleteThem
+          )
+        ) {
+          for await (const d of activeDeliveries) {
+            await d.delete()
+          }
+        }
+      }
+    }
   },
   backendPrefilter: () => {
     if (remult.isAllowed(Roles.admin)) return undefined

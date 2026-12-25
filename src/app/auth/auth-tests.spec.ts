@@ -9,7 +9,10 @@ import { ApplicationSettings } from '../manage/ApplicationSettings'
 import { actionInfo } from 'remult/internals'
 import { initConfig, InitContext } from '../helpers/init-context'
 import { AuthServiceController } from './auth-service.controller'
+import { SendSmsUtils } from '../asign-family/send-sms-action'
 
+//the server code reads environment variables, the tests run in a browser
+;(globalThis as any).process ??= { env: {} }
 const PHONE = '0507330590'
 Helpers.generateHash = async (password) => {
   return password
@@ -114,6 +117,8 @@ describe('users and security', () => {
     expect(remult.user.name).toBe('test')
   })
   it('test login for admin without a password', async () => {
+    const { sendSms } = SendSmsUtils.prototype
+    SendSmsUtils.prototype.sendSms = async () => 'ok'
     let { c } = await getHelperContext({
       setValues: (h) => {
         h.admin = true
@@ -128,7 +133,9 @@ describe('users and security', () => {
       otp: ''
     })
     expect(r.authToken).toBe(undefined)
-    expect(r.requiredToSetPassword).toBe(true)
+    SendSmsUtils.prototype.sendSms = sendSms
+    expect(r.requireToSetOtp).toBe(true)
+    expect(r.requiredToSetPassword).toBeFalsy()
   })
   it('test login  with invalid password', async () => {
     let { c } = await getHelperContext({
@@ -222,6 +229,39 @@ describe('users and security', () => {
     })
     let r = await AuthServiceController.loginFromSms('1234567890')
     expect(r.valid).toBe(false)
+  })
+  it('an old password hash is upgraded on a successful sign in only', async () => {
+    const { generateHash, verifyHash, hashNeedsUpgrade } = Helpers
+    try {
+      Helpers.generateHash = async (password) => 'new:' + password
+      Helpers.verifyHash = async (password, hash) =>
+        hash === 'old:' + password || hash === 'new:' + password
+      Helpers.hashNeedsUpgrade = (hash) => hash.startsWith('old:')
+      let { c } = await getHelperContext({
+        setValues: (h) => {
+          h.realStoredPassword = 'old:abc'
+        }
+      })
+      const signIn = (password: string) =>
+        AuthServiceController.login({
+          phone: PHONE,
+          password,
+          EULASigned: true,
+          newPassword: '',
+          otp: ''
+        })
+      const stored = async () => (await c.findFirst()).realStoredPassword
+
+      expect((await signIn('wrong')).invalidPassword).toBe(true)
+      expect(await stored()).toBe('old:abc')
+      for (let i = 0; i < 2; i++) {
+        remult.user = undefined
+        expect((await signIn('abc')).authToken).toBeTruthy()
+        expect(await stored()).toBe('new:abc')
+      }
+    } finally {
+      Object.assign(Helpers, { generateHash, verifyHash, hashNeedsUpgrade })
+    }
   })
   it('helper can sign in from sms', async () => {
     let { c } = await getHelperContext({

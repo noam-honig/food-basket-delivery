@@ -13,6 +13,7 @@ import { Remult, Entity, SqlDatabase, remult } from 'remult'
 import { Helpers } from '../helpers/helpers'
 
 import { initSchema } from './initSchema'
+import { generateHash, hashNeedsUpgrade, verifyHash } from './password-hash'
 import { checkSchemaName, Sites } from '../sites/sites'
 import { SqlBuilder, SqlFor } from '../model-shared/SqlBuilder'
 
@@ -117,6 +118,9 @@ export async function serverInit() {
       }
     }
     Sites.initOnServer()
+    Helpers.generateHash = generateHash
+    Helpers.verifyHash = verifyHash
+    Helpers.hashNeedsUpgrade = hashNeedsUpgrade
 
     Sites.getDataProviderForOrg = (org) => {
       //the schema name is concatenated into `set search_path`, so it must never be an unverified value

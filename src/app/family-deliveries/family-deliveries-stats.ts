@@ -314,6 +314,7 @@ export interface groupStats {
 }
 
 @Entity<CitiesStats>(undefined, {
+  allowApiCrud: false,
   sqlExpression: async (meta) => {
     const self = SqlFor(meta)
     let f = SqlFor(remult.repo(ActiveFamilyDeliveries))

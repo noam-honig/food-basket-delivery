@@ -522,6 +522,20 @@ export class en {
   indieRequireToSetPassword =
     'An independent volunteer is required to enter the system with a password'
   WrongPassword = 'Incorrect password'
+  loginCodeCaption = 'Code received by SMS'
+  loginCodeSmsText = 'Your code for signing in to !ORG! is: !CODE!'
+  loginCodeWrong = 'Incorrect code'
+  loginCodeExpired =
+    'This code is no longer valid. To get a new one, leave the code empty and click sign in'
+  loginCodeTooManyCodes =
+    'Too many codes were sent, please try again in an hour'
+  tooManyWrongPasswords =
+    'Too many wrong passwords. Please try again in 20 minutes, or ask an admin to unlock the sign in'
+  unlockSignIn = 'Unlock sign in'
+  signInUnlocked = 'Sign in was unlocked'
+  confirmPromotion =
+    'The permissions of !NAME! require a password. The existing password will be deleted, and a code for setting a new one will be sent to !PHONE!. Is this the right phone number?'
+  promotionCanceled = 'The change of permissions was not saved'
   userNotFound = 'No user found'
   fromDate = 'Dated'
   toDate = 'Until'

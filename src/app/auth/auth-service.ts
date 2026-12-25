@@ -217,7 +217,7 @@ export class AuthService {
   }
   async serverTokenRenewal() {
     let renewPeriod = this.settings.timeToDisconnect
-    if (renewPeriod == 0) renewPeriod = 5
+    if (!renewPeriod) renewPeriod = 5
     if (remult.authenticated())
       try {
         let r = await AuthServiceController.renewToken()

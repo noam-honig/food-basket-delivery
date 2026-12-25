@@ -251,6 +251,14 @@ export class HelpersComponent implements OnInit, OnDestroy {
         visible: (h) => remult.isAllowed(Roles.admin) || !h.admin
       },
       {
+        name: use.language.unlockSignIn,
+        click: async (h) => {
+          await HelpersController.unlockSignIn(h.id)
+          this.dialog.Info(use.language.signInUnlocked)
+        },
+        visible: (h) => remult.isAllowed(Roles.admin) && !h.isNew()
+      },
+      {
         name: use.language.invalidatePassword,
         click: async (h) => {
           this.dialog.YesNoQuestion(

@@ -30,7 +30,6 @@
             ],
             "externalDependencies": [
               "jsonwebtoken",
-              "password-hash",
               "nodemailer",
               "fs"
             ],

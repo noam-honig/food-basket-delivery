@@ -72,6 +72,9 @@ export class RemovedFromListExcelImportStrategy {
   constructor(public id: number, public caption: string) {}
 }
 
+//users that manage volunteers and families
+const staff = [Roles.admin, Roles.distCenterAdmin, Roles.familyAdmin, Roles.lab]
+//Anyone can read the settings, also without signing in - so every field that is not needed by guests should have `includeInApi`
 @Entity<ApplicationSettings>('ApplicationSettings', {
   allowApiRead: true,
   allowApiUpdate: Roles.admin,
@@ -192,6 +195,7 @@ export class ApplicationSettings extends EntityBase {
     )
   }
   @Fields.boolean<ApplicationSettings>({
+    includeInApi: staff,
     serverExpression: (self) =>
       !!self.smsCredentials?.password &&
       !!self.smsUsername &&
@@ -254,11 +258,13 @@ export class ApplicationSettings extends EntityBase {
   organisationName: string
 
   @Fields.string({
+    includeInApi: Roles.admin,
     translation: (l) => l.smsMessageContentCaption,
     validate: validateSmsContent
   })
   smsText: string
   @Fields.string({
+    includeInApi: Roles.admin,
     translation: (l) => l.smsReminderMessageContentCaption,
     validate: validateSmsContent
   })
@@ -268,11 +274,13 @@ export class ApplicationSettings extends EntityBase {
   confirmEventParticipationMessage: string = ''
 
   @Fields.string({
+    includeInApi: Roles.admin,
     translation: (l) => l.emailDonorContentCaption,
     validate: validateSmsContent
   })
   registerFamilyReplyEmailText: string
   @Fields.string({
+    includeInApi: Roles.admin,
     translation: (l) => l.emailHelperContentCaption,
     validate: validateSmsContent
   })
@@ -283,9 +291,10 @@ export class ApplicationSettings extends EntityBase {
   gmailPassword: string
   @Fields.string()
   logoUrl: string
-  @Fields.string()
+  @Fields.string({ includeInApi: Allow.authenticated })
   addressApiResult: string
   @Fields.string({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.deliveryCenterAddress,
     customInput: (i) => i.addressInput()
   })
@@ -294,19 +303,34 @@ export class ApplicationSettings extends EntityBase {
     () => this.$.address,
     () => this.$.addressApiResult
   )
-  @Fields.string({ translation: (l) => l.successMessageColumnName })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.successMessageColumnName
+  })
   commentForSuccessDelivery: string
-  @Fields.string({ translation: (l) => l.leftByDoorMessageColumnName })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.leftByDoorMessageColumnName
+  })
   commentForSuccessLeft: string
-  @Fields.string({ translation: (l) => l.problemCommentColumnName })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.problemCommentColumnName
+  })
   commentForProblem: string
-  @Fields.string({ translation: (l) => l.messageForVolunteerWhenDoneCaption })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.messageForVolunteerWhenDoneCaption
+  })
   messageForDoneDelivery: string
-  @Fields.string({ translation: (l) => l.helpName })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.helpName
+  })
   helpText: string
-  @Field(() => Phone)
+  @Field(() => Phone, { includeInApi: Allow.authenticated })
   helpPhone: Phone
-  @Fields.string()
+  @Fields.string({ includeInApi: Roles.admin })
   phoneStrategy: string
 
   getPhoneStrategy(): PhoneItem[] {
@@ -329,70 +353,107 @@ export class ApplicationSettings extends EntityBase {
       return []
     }
   }
-  @Fields.string()
+  @Fields.string({ includeInApi: Allow.authenticated })
   commonQuestions: string
-  @Fields.integer({ allowApiUpdate: false })
+  @Fields.integer({ includeInApi: Roles.admin, allowApiUpdate: false })
   dataStructureVersion: number
-  @Fields.string({ translation: (l) => l.successButtonSettingName })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.successButtonSettingName
+  })
   deliveredButtonText: string
-  @Fields.string({ translation: (l) => l.problemButtonSettingName })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.problemButtonSettingName
+  })
   problemButtonText: string
-  @Fields.string()
+  @Fields.string({ includeInApi: Allow.authenticated })
   AddressProblemStatusText: string
-  @Fields.string()
+  @Fields.string({ includeInApi: Allow.authenticated })
   NotHomeProblemStatusText: string
-  @Fields.string()
+  @Fields.string({ includeInApi: Allow.authenticated })
   DoNotWantProblemStatusText: string
-  @Fields.string()
+  @Fields.string({ includeInApi: Allow.authenticated })
   OtherProblemStatusText: string
 
   @Fields.string({
+    includeInApi: Roles.admin,
     translation: (l) => l.descriptionInOrganizationList,
     customInput: (x) => x.textArea()
   })
   descriptionInOrganizationList: string
-  @Field(() => Phone, { translation: (l) => l.phoneInOrganizationList })
+  @Field(() => Phone, {
+    includeInApi: Roles.admin,
+    translation: (l) => l.phoneInOrganizationList
+  })
   phoneInOrganizationList: Phone
-  @Field(() => VolunteerNeedType, { caption: 'צריכים מתנדבים' })
+  @Field(() => VolunteerNeedType, {
+    includeInApi: Roles.admin,
+    caption: 'צריכים מתנדבים'
+  })
   volunteerNeedStatus: VolunteerNeedType = VolunteerNeedType.none
 
   @Fields.string({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.freeText1ForVolunteer,
     customInput: (x) => x.textArea()
   })
   message1Text: string
-  @Fields.string({ translation: (l) => l.urlFreeText1 })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.urlFreeText1
+  })
   message1Link: string
-  @Fields.boolean({ translation: (l) => l.showText1OnlyWhenDone })
+  @Fields.boolean({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.showText1OnlyWhenDone
+  })
   message1OnlyWhenDone: boolean
   @Fields.string({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.freeText2ForVolunteer,
     customInput: (x) => x.textArea()
   })
   message2Text: string
-  @Fields.string({ translation: (l) => l.urlFreeText2 })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.urlFreeText2
+  })
   message2Link: string
-  @Fields.boolean({ translation: (l) => l.showText2OnlyWhenDone })
+  @Fields.boolean({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.showText2OnlyWhenDone
+  })
   message2OnlyWhenDone: boolean
-  @Fields.boolean({ translation: (l) => l.hideVolunteerVideo })
+  @Fields.boolean({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.hideVolunteerVideo
+  })
   hideVolunteerVideo: boolean
   @Field(() => TranslationOptions)
   forWho: TranslationOptions = TranslationOptions.Families
   get lang() {
     return langByCode(this.forWho.args.languageFile)
   }
-  @Fields.boolean({ dbName: 'forSoldiers' })
+  @Fields.boolean({ includeInApi: Roles.admin, dbName: 'forSoldiers' })
   _old_for_soliders: boolean
-  @Fields.boolean({ translation: (l) => l.enableSelfPickupModule })
+  @Fields.boolean({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.enableSelfPickupModule
+  })
   usingSelfPickupModule: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Allow.authenticated })
   usingCallModule: boolean
   @Fields.string({
+    includeInApi: Allow.authenticated,
     caption: 'הנחיה בראש המסך',
     customInput: (x) => x.textArea()
   })
   callModuleMessageText: string
-  @Fields.string({ caption: 'כתובת אינטרנט להנחיה בראש המסך' })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    caption: 'כתובת אינטרנט להנחיה בראש המסך'
+  })
   callModuleMessageLink: string
   @Fields.boolean({ includeInApi: Roles.familyAdmin })
   defaultDeliveryStatusIsEnquireDetails: boolean
@@ -406,63 +467,85 @@ export class ApplicationSettings extends EntityBase {
     return this.forWho == TranslationOptions.donors
   }
 
-  @Fields.boolean({ translation: (l) => l.showVolunteerCompany })
+  @Fields.boolean({
+    includeInApi: staff,
+    translation: (l) => l.showVolunteerCompany
+  })
   showCompanies: boolean
-  @Fields.boolean({ translation: (l) => l.activateEscort })
+  @Fields.boolean({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.activateEscort
+  })
   manageEscorts: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: staff })
   showHelperComment: boolean
-  @Fields.boolean({ translation: (l) => l.filterFamilyGroups })
+  @Fields.boolean({
+    includeInApi: staff,
+    translation: (l) => l.filterFamilyGroups
+  })
   showGroupsOnAssing: boolean
-  @Fields.boolean({ translation: (l) => l.filterCity })
+  @Fields.boolean({ includeInApi: staff, translation: (l) => l.filterCity })
   showCityOnAssing: boolean
-  @Fields.boolean({ translation: (l) => l.filterRegion })
+  @Fields.boolean({ includeInApi: staff, translation: (l) => l.filterRegion })
   showAreaOnAssing: boolean
-  @Fields.boolean({ translation: (l) => l.filterBasketType })
+  @Fields.boolean({
+    includeInApi: staff,
+    translation: (l) => l.filterBasketType
+  })
   showBasketOnAssing: boolean
-  @Fields.boolean({ translation: (l) => l.selectNumberOfFamilies })
+  @Fields.boolean({
+    includeInApi: staff,
+    translation: (l) => l.selectNumberOfFamilies
+  })
   showNumOfBoxesOnAssing: boolean
-  @Fields.boolean({ translation: (l) => l.showLeftByHouseButton })
+  @Fields.boolean({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.showLeftByHouseButton
+  })
   showLeftThereButton: boolean
   @Fields.boolean()
   redTitleBar: boolean
-  @Fields.string({ translation: (l) => l.defaultPhonePrefixForExcelImport })
+  @Fields.string({
+    includeInApi: staff,
+    translation: (l) => l.defaultPhonePrefixForExcelImport
+  })
   defaultPrefixForExcelImport: string
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: staff })
   checkIfFamilyExistsInDb: boolean
   @Field(() => RemovedFromListExcelImportStrategy, {
+    includeInApi: staff,
     translation: (l) => l.existsInRemovedFromListStrategy
   })
   removedFromListStrategy: RemovedFromListExcelImportStrategy
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: staff })
   checkIfFamilyExistsInFile: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: staff })
   excelImportAutoAddValues: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: staff })
   excelImportUpdateFamilyDefaultsBasedOnCurrentDelivery: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: staff })
   checkDuplicatePhones: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Allow.authenticated })
   volunteerCanUpdateComment: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Allow.authenticated })
   volunteerCanUpdateDeliveryComment: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Allow.authenticated })
   hideFamilyPhoneFromVolunteer: boolean
 
   static serverHasPhoneProxy = false
-  @Fields.boolean({ allowApiUpdate: false })
+  @Fields.boolean({ includeInApi: Roles.admin, allowApiUpdate: false })
   usePhoneProxy: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Allow.authenticated })
   showOnlyLastNamePartToVolunteer: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Allow.authenticated })
   showTzToVolunteer: boolean
-  @Fields.boolean({ allowApiUpdate: false })
+  @Fields.boolean({ includeInApi: Allow.authenticated, allowApiUpdate: false })
   allowSendSuccessMessageOption: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Allow.authenticated })
   sendSuccessMessageToFamily: boolean
-  @Fields.string()
+  @Fields.string({ includeInApi: Allow.authenticated })
   successMessageText: string
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Roles.admin })
   requireEULA: boolean
   @Fields.boolean()
   requireConfidentialityApprove: boolean
@@ -470,23 +553,29 @@ export class ApplicationSettings extends EntityBase {
   requireComplexPassword: boolean
   @Fields.integer()
   timeToDisconnect: number
-  @Fields.integer()
+  @Fields.integer({ includeInApi: staff })
   daysToForcePasswordChange: number
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Allow.authenticated })
   showDeliverySummaryToVolunteerOnFirstSignIn: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Allow.authenticated })
   showDistCenterAsEndAddressForVolunteer: boolean
-  @Field(() => routeStrategy)
+  @Field(() => routeStrategy, { includeInApi: Allow.authenticated })
   routeStrategy: routeStrategy
-  @Fields.integer({ translation: (l) => l.maxDeliveriesBeforeBusy })
+  @Fields.integer({
+    includeInApi: Roles.admin,
+    translation: (l) => l.maxDeliveriesBeforeBusy
+  })
   BusyHelperAllowedFreq_nom: number
-  @Fields.integer({ translation: (l) => l.daysCountForBusy })
+  @Fields.integer({
+    includeInApi: Roles.admin,
+    translation: (l) => l.daysCountForBusy
+  })
   BusyHelperAllowedFreq_denom: number
-  @Fields.integer()
+  @Fields.integer({ includeInApi: Roles.admin })
   MaxItemsQuantityInDeliveryThatAnIndependentVolunteerCanSee: number
-  @Fields.integer()
+  @Fields.integer({ includeInApi: Roles.admin })
   MaxDeliverisQuantityThatAnIndependentVolunteerCanAssignHimself: number
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Roles.admin })
   donotShowEventsInGeneralList: boolean
   @DataControl({
     clickIcon: 'mark_email_read'
@@ -505,6 +594,7 @@ export class ApplicationSettings extends EntityBase {
   emailForVolunteerRegistrationNotification: string
 
   @Field(() => DeliveryStatus, {
+    includeInApi: Roles.admin,
     translation: (l) => l.defaultStatusType
   })
   @DataControl({
@@ -512,9 +602,15 @@ export class ApplicationSettings extends EntityBase {
   })
   defaultStatusType: DeliveryStatus
 
-  @Fields.string({ translation: (l) => l.boxes1NameCaption })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.boxes1NameCaption
+  })
   boxes1Name: string
-  @Fields.string({ translation: (l) => l.boxes2NameCaption })
+  @Fields.string({
+    includeInApi: Allow.authenticated,
+    translation: (l) => l.boxes2NameCaption
+  })
   boxes2Name: string
   @Fields.string({
     translation: (l) => l.customColumn + ' 1 ' + l.caption,
@@ -561,34 +657,42 @@ export class ApplicationSettings extends EntityBase {
   })
   currentUserIsValidForAppLoadTest: boolean
   @Fields.string({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.questionForVolunteer + ' 1 ' + l.caption
   })
   questionForVolunteer1Caption: string
   @Fields.string({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.questionForVolunteer + ' 1 ' + l.optionalValues
   })
   questionForVolunteer1Values: string
   @Fields.string({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.questionForVolunteer + ' 2 ' + l.caption
   })
   questionForVolunteer2Caption: string
   @Fields.string({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.questionForVolunteer + ' 2 ' + l.optionalValues
   })
   questionForVolunteer2Values: string
   @Fields.string({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.questionForVolunteer + ' 3 ' + l.caption
   })
   questionForVolunteer3Caption: string
   @Fields.string({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.questionForVolunteer + ' 3 ' + l.optionalValues
   })
   questionForVolunteer3Values: string
   @Fields.string({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.questionForVolunteer + ' 4 ' + l.caption
   })
   questionForVolunteer4Caption: string
   @Fields.string({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.questionForVolunteer + ' 4 ' + l.optionalValues
   })
   questionForVolunteer4Values: string
@@ -637,11 +741,11 @@ export class ApplicationSettings extends EntityBase {
   registerAskPreferredDistributionAreaAddress: boolean
   @Fields.boolean()
   registerAskPreferredFinishAddress: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Allow.authenticated })
   askVolunteerForLocationOnDelivery: boolean
-  @Fields.boolean()
+  @Fields.boolean({ includeInApi: Allow.authenticated })
   askVolunteerForAPhotoToHelp: boolean
-  @Fields.string()
+  @Fields.string({ includeInApi: Allow.authenticated })
   questionForVolunteerWhenUploadingPhoto: string
   @Fields.boolean({ includeInApi: Roles.admin })
   createBasketsForAllFamiliesInCreateEvent: boolean
@@ -676,30 +780,53 @@ export class ApplicationSettings extends EntityBase {
 
   @Fields.string({ includeInApi: Roles.admin })
   inviteVolunteersMessage: string
-  @Fields.boolean({ allowApiUpdate: Roles.admin })
+  @Fields.boolean({
+    includeInApi: Allow.authenticated,
+    allowApiUpdate: Roles.admin
+  })
   allowVolunteerToSeePreviousActivities: boolean
 
-  @Fields.string({ allowApiUpdate: Roles.superAdmin })
+  @Fields.string({
+    includeInApi: Roles.admin,
+    allowApiUpdate: Roles.superAdmin
+  })
   customSmsOriginForSmsToVolunteer: string
 
-  @Fields.boolean({ allowApiUpdate: Roles.superAdmin })
+  @Fields.boolean({
+    includeInApi: [...staff, Roles.callPerson],
+    allowApiUpdate: Roles.superAdmin
+  })
   allowSmsToFamily: boolean
 
-  @Fields.boolean({ allowApiUpdate: Roles.superAdmin })
+  @Fields.boolean({
+    includeInApi: Allow.authenticated,
+    allowApiUpdate: Roles.superAdmin
+  })
   sendOnTheWaySMSToFamily: boolean
-  @Fields.boolean({ allowApiUpdate: Roles.superAdmin })
+  @Fields.boolean({
+    includeInApi: Allow.authenticated,
+    allowApiUpdate: Roles.superAdmin
+  })
   sendOnTheWaySMSToFamilyOnSendSmsToVolunteer: boolean
 
-  @Fields.string({ allowApiUpdate: Roles.superAdmin })
+  @Fields.string({
+    includeInApi: Roles.admin,
+    allowApiUpdate: Roles.superAdmin
+  })
   customSmsOriginForSmsToFamily: string
-  @Fields.boolean({ allowApiUpdate: Roles.superAdmin })
+  @Fields.boolean({
+    includeInApi: Roles.admin,
+    allowApiUpdate: Roles.superAdmin
+  })
   enableOtp: boolean
 
   @Fields.string({
+    includeInApi: Roles.admin,
     allowApiUpdate: Roles.admin
   })
   webhookUrl = ''
   @Fields.boolean({
+    includeInApi: Allow.authenticated,
     translation: (l) => l.useWhatsapp,
     allowApiUpdate: Roles.admin
   })

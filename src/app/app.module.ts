@@ -317,9 +317,7 @@ export function initApp(
       }
       session.initContext = async () => {
         await InitContext(injectedRemult)
-        if (settings.instance) {
-          settings.instance._.reload()
-        }
+        await settings.reload()
       }
       await session.initContext()
       injectedRemult.context.getOrigin = () => window.location.origin

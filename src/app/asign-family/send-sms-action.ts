@@ -147,6 +147,8 @@ export class SendSmsUtils {
     info?: {
       familyId?: string
       eventId?: string
+      /** a secret, such as a login code, that should not be saved in the sms history */
+      hideInHistory?: string
     }
   ) {
     if (process.env.TEST_SMS_PHONE) {
@@ -354,7 +356,9 @@ export class SendSmsUtils {
       .create({
         volunteer: helper,
         apiResponse,
-        message,
+        message: info?.hideInHistory
+          ? message.split(info.hideInHistory).join('***')
+          : message,
         phone,
         family: info?.familyId,
         eventId: info?.eventId,

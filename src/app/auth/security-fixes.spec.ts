@@ -14,6 +14,11 @@ import { OverviewController } from '../overview/overview.controller'
 import { checkSchemaName, Sites } from '../sites/sites'
 import { AuthServiceController } from './auth-service.controller'
 import { Roles } from './roles'
+import {
+  CitiesStats,
+  CitiesStatsPerDistCenter
+} from '../family-deliveries/family-deliveries-stats'
+import { MemoryStats } from '../server/stats'
 
 const KEY = '1234567890'
 
@@ -212,6 +217,15 @@ describe('security fixes', () => {
     remult.user = { id: 'h1', roles: [Roles.distCenterAdmin] } as any
     expect(metadata.apiInsertAllowed()).toBe(true)
     expect(canUpdateHelper()).toBe(true)
+  })
+
+  it('stats entities are not available through the api', () => {
+    remult.user = { id: 'h1', name: 'h1', roles: [Roles.admin] } as any
+    for (const entity of [MemoryStats, CitiesStats, CitiesStatsPerDistCenter]) {
+      const { metadata } = remult.repo<any>(entity)
+      expect(metadata.apiReadAllowed).toBeFalsy()
+      expect(metadata.apiInsertAllowed()).toBeFalsy()
+    }
   })
 
   it('first helper becomes admin, except in the overview site', async () => {

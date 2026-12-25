@@ -16,6 +16,19 @@ export class SettingsService {
   instance: ApplicationSettings
   async init() {
     this.instance = await ApplicationSettings.getAsync()
+    await this.updateDerivedValues()
+  }
+  /** the server returns more fields after signing in, so the settings need to be loaded again when the user changes */
+  async reload() {
+    if (!this.instance) return
+    try {
+      await this.instance._.reload()
+      await this.updateDerivedValues()
+    } catch (err) {
+      console.error('failed to reload settings', err)
+    }
+  }
+  private async updateDerivedValues() {
     setSettingsForSite(Sites.getValidSchemaFromContext(), this.instance)
 
     translationConfig.forWho = () => this.instance.forWho

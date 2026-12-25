@@ -499,6 +499,19 @@ export class donor {
     ' אתה מוגדר כמנהל אך לא מוגדרת עבורך סיסמה. כדי להשתמש ביכולות הניהול חובה להגן על הפרטים עם סיסמה. הנך מועבר למסך עדכון פרטים לעדכון סיסמה.'
   indieRequireToSetPassword = 'מתנדב עצמאי מחוייב בסיסמא לכניסה למערכת'
   WrongPassword = 'סיסמה שגויה'
+  loginCodeCaption = 'קוד שהתקבל בSMS'
+  loginCodeSmsText = 'הקוד לכניסה ל!ORG! הוא: !CODE!'
+  loginCodeWrong = 'קוד שגוי'
+  loginCodeExpired =
+    'הקוד אינו בתוקף. לקבלת קוד חדש יש להשאיר את שדה הקוד ריק וללחוץ על כניסה'
+  loginCodeTooManyCodes = 'נשלחו יותר מדי קודים, יש לנסות שוב בעוד שעה'
+  tooManyWrongPasswords =
+    'יותר מדי ניסיונות עם סיסמה שגויה. יש לנסות שוב בעוד 20 דקות, או לבקש ממנהל לשחרר את החסימה'
+  unlockSignIn = 'שחרור חסימת כניסה'
+  signInUnlocked = 'חסימת הכניסה שוחררה'
+  confirmPromotion =
+    'ההרשאות של !NAME! מחייבות סיסמה. הסיסמה הקיימת תימחק, וקוד לקביעת סיסמה חדשה יישלח לטלפון !PHONE!. האם זה הטלפון הנכון?'
+  promotionCanceled = 'השינוי בהרשאות לא נשמר'
   userNotFound = 'משתמש לא נמצא'
   fromDate = 'מתאריך'
   toDate = 'עד תאריך'
