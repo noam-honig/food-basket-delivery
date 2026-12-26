@@ -1,5 +1,5 @@
 import { ActiveFamilyDeliveries } from '../families/FamilyDeliveries'
-import { remult, UrlBuilder } from 'remult'
+import { remult } from 'remult'
 import { use, ValueListFieldType } from '../translate'
 import {
   Location,
@@ -7,6 +7,7 @@ import {
   GetDistanceBetween
 } from '../shared/googleApiHelpers'
 
+import { computeRoute, RouteLeg, RouteResult } from '../shared/routes-api'
 import { foreachSync } from '../shared/utils'
 import { Helpers } from '../helpers/helpers'
 import { getLang } from '../sites/sites'
@@ -67,7 +68,7 @@ export class routeStrategy {
         distributionCenterLocation: Location,
         addresses: familiesInRoute[]
       ) => Location
-      legsForDistance?: (legs: []) => []
+      legsForDistance?: (legs: RouteLeg[]) => RouteLeg[]
       endOnDistributionCenter?: boolean
     }
   ) {
@@ -100,36 +101,17 @@ function getFarthest(fromPoint: Location, addresses: familiesInRoute[]) {
 export async function getRouteInfo(
   families: familiesInRoute[],
   optimize: boolean,
-  startLongLat: string,
-  destinationLongLat: string
-) {
+  origin: Location,
+  destination: Location
+): Promise<Partial<RouteResult>> {
   if (families.length > 25) return {}
-  let u = new UrlBuilder('https://maps.googleapis.com/maps/api/directions/json')
-
-  let waypoints = 'optimize:' + (optimize ? 'true' : 'false')
-  let addresses = []
-  families.forEach((f) => {
-    if (f.location) waypoints += '|' + toLongLat(f.location)
-    addresses.push(f.address)
+  return computeRoute({
+    origin,
+    destination,
+    stops: families.filter((f) => f.location).map((f) => f.location),
+    optimize,
+    languageCode: getLang().languageCode
   })
-  let args = {
-    origin: startLongLat,
-    destination: destinationLongLat,
-    waypoints: waypoints,
-    language: getLang().languageCode,
-    key: process.env.GOOGLE_GECODE_API_KEY
-  }
-  u.addObject(args)
-
-  let r = await (await fetch(u.url)).json()
-  if (!r || r.status != 'OK') {
-    let status = 'no response'
-    if (r && r.status) {
-      status = r.status
-    }
-    console.error('error in google route api', status, r, u.url)
-  }
-  return r
 }
 export async function optimizeRoute(
   helper: Helpers,
@@ -244,8 +226,8 @@ export async function optimizeRoute(
   let r = await getRouteInfo(
     addresses,
     useGoogle,
-    toLongLat(routeStart),
-    toLongLat(destination)
+    routeStart,
+    destination
   )
   if (
     r.status == 'OK' &&
@@ -266,7 +248,7 @@ export async function optimizeRoute(
         i++
       }
     })
-    var legs: any[] = strategy.args.legsForDistance(r.routes[0].legs)
+    var legs = strategy.args.legsForDistance(r.routes[0].legs)
     for (let i = 0; i < legs.length; i++) {
       let l = legs[i]
       result.stats.totalKm += l.distance.value

@@ -31,7 +31,16 @@
         <button mat-raised-button (click)="selectDeliveries()" *ngIf="!drawing">
           {{ settings.lang.selectDeliveriesOnMap }}
         </button>
-        <span *ngIf="drawing">{{ settings.lang.drawingHelpText }}</span>
+        <ng-container *ngIf="drawing">
+          <span>{{ settings.lang.drawingHelpText }}</span>
+          <button
+            mat-raised-button
+            (click)="finishDrawing()"
+            [disabled]="!sketch.canFinish"
+          >
+            {{ settings.lang.confirm }}
+          </button>
+        </ng-container>
         <br />
       </div>
 

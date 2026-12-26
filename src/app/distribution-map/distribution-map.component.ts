@@ -4,6 +4,7 @@ import { Component, OnInit, ViewChild, OnDestroy } from '@angular/core'
 
 import { DialogService, DestroyHelper } from '../select-popup/dialog'
 import { polygonContains } from '../shared/googleApiHelpers'
+import { PolygonSketch } from './polygon-sketch'
 
 import { Route } from '@angular/router'
 
@@ -75,6 +76,7 @@ export class DistributionMap implements OnInit, OnDestroy {
   }
   showHelper = false
   private clearMap() {
+    this.stopDrawing()
     for (const f of this.dict.values()) {
       f.marker.setMap(null)
     }
@@ -110,6 +112,7 @@ export class DistributionMap implements OnInit, OnDestroy {
 
   destroyHelper = new DestroyHelper()
   ngOnDestroy(): void {
+    this.stopDrawing()
     this.destroyHelper.destroy()
   }
   static route: Route = {
@@ -123,7 +126,7 @@ export class DistributionMap implements OnInit, OnDestroy {
   selectedDeliveries: infoOnMap[] = []
   calcSelectedDeliveries() {
     this.selectedDeliveries = []
-    if (!this.activePolygon) return
+    if (!this.activePolygon || this.drawing) return
     for (const f of this.dict.values()) {
       if (f.marker.getVisible() && f.marker.getMap()) {
         if (polygonContains(this.activePolygon, f.marker.getPosition())) {
@@ -133,39 +136,63 @@ export class DistributionMap implements OnInit, OnDestroy {
     }
   }
   selectDeliveries() {
+    this.stopDrawing()
+    this.activePolygon?.setMap(null)
+    this.selectedDeliveries = []
     this.drawing = true
-    if (this.activePolygon) {
-      this.activePolygon.setMap(null)
-    }
-    let dm = new google.maps.drawing.DrawingManager({
-      drawingMode: google.maps.drawing.OverlayType.POLYGON,
-      drawingControl: false,
-      polygonOptions: {
-        editable: true
-      }
+    this.activePolygon = new google.maps.Polygon({
+      map: this.map,
+      clickable: false
     })
-
-    google.maps.event.addListener(
-      dm,
-      'polygoncomplete',
-      (polygon: google.maps.Polygon) => {
-        this.activePolygon = polygon
-        // let bounds = polygonGetBounds(polygon);
-        // let j = bounds.toJSON();
-        // console.log(j, bounds);
-
-        this.drawing = false
-
-        this.calcSelectedDeliveries()
-        polygon.addListener('mouseup', () => {
-          this.calcSelectedDeliveries()
+    this.sketch = new PolygonSketch<google.maps.LatLng>((point) => {
+      this.activePolygon.getPath().push(point)
+      this.sketchMarkers.push(
+        new google.maps.Marker({
+          map: this.map,
+          position: point,
+          clickable: false,
+          icon: { path: google.maps.SymbolPath.CIRCLE, scale: 4 }
         })
-
-        dm.setDrawingMode(null)
-      }
-    )
-    dm.setMap(this.map)
+      )
+    })
+    // clicks on a delivery should add a point, and not open its details
+    this.setDeliveriesClickable(false)
+    this.map.setOptions({ disableDoubleClickZoom: true })
+    this.sketchListeners = [
+      this.map.addListener('click', (e: google.maps.MouseEvent) =>
+        this.sketch.click(e.latLng)
+      ),
+      this.map.addListener('dblclick', (e: google.maps.MouseEvent) => {
+        if (this.sketch.doubleClick(e.latLng)) this.finishDrawing()
+      })
+    ]
   }
+  finishDrawing() {
+    this.sketch.flush()
+    this.stopDrawing()
+    this.activePolygon.setOptions({ editable: true, clickable: true })
+    for (const event of ['set_at', 'insert_at', 'remove_at'])
+      this.activePolygon
+        .getPath()
+        .addListener(event, () => this.calcSelectedDeliveries())
+    this.calcSelectedDeliveries()
+  }
+  private stopDrawing() {
+    if (!this.drawing) return
+    this.drawing = false
+    this.sketch.cancelPending()
+    this.sketchListeners.forEach((l) => l.remove())
+    this.sketchMarkers.forEach((m) => m.setMap(null))
+    this.sketchMarkers = []
+    this.setDeliveriesClickable(true)
+    this.map.setOptions({ disableDoubleClickZoom: false })
+  }
+  private setDeliveriesClickable(clickable: boolean) {
+    for (const f of this.dict.values()) f.marker.setClickable(clickable)
+  }
+  sketch: PolygonSketch<google.maps.LatLng>
+  private sketchListeners: google.maps.MapsEventListener[] = []
+  private sketchMarkers: google.maps.Marker[] = []
   activePolygon: google.maps.Polygon
 
   mapVisible = true
@@ -265,7 +292,8 @@ export class DistributionMap implements OnInit, OnDestroy {
         isnew = true
         familyOnMap = {
           marker: new google.maps.Marker({
-            position: { lat: f.lat, lng: f.lng }
+            position: { lat: f.lat, lng: f.lng },
+            clickable: !this.drawing
           }),
           prevStatus: undefined,
           prevCourier: undefined,

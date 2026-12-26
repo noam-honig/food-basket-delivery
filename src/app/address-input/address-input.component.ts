@@ -1,8 +1,6 @@
 import {
   Component,
   Input,
-  ElementRef,
-  ViewChild,
   NgZone,
   AfterViewInit
 } from '@angular/core'
@@ -13,14 +11,15 @@ import {
 } from '../common-ui-elements/interfaces'
 
 import { FieldRef } from 'remult'
-import { parseAddress, parseUrlInAddress } from '../families/families'
+import { parseUrlInAddress } from '../families/families'
 import { ApplicationSettings } from '../manage/ApplicationSettings'
 import {
   getAddress,
-  Location,
   getCity,
-  GeocodeResult
+  isGpsAddress,
+  Result
 } from '../shared/googleApiHelpers'
+import { AddressSuggestion, AddressSuggestions } from '../shared/google-places'
 import { InputAddressResult } from '../helpers/init-context'
 
 @Component({
@@ -49,8 +48,11 @@ export class AddressInputComponent
     }
     this.autoInit = true
   }
-  initAddressAutoComplete = false
-  destroyMe: google.maps.MapsEventListener
+  private consumer?: (x: InputAddressResult) => void
+  private addressSuggestions?: AddressSuggestions
+  private searchTimer?: ReturnType<typeof setTimeout>
+  suggestions: AddressSuggestion[] = []
+
   checkInput() {
     var x = parseUrlInAddress(this.field.value)
     if (x != this.field.value) {
@@ -58,84 +60,66 @@ export class AddressInputComponent
         this.field.value = x
       }, 50)
     }
+    this.suggest(x)
   }
 
-  @ViewChild('addressInput', { static: false }) addressInput: ElementRef
   initAddress(consumer: (x: InputAddressResult) => void) {
-    if (this.initAddressAutoComplete) return
-    this.initAddressAutoComplete = true
-    let b = this.settings.forWho.args.bounds
-    let bounds = new google.maps.LatLngBounds(
-      new google.maps.LatLng(b.west, b.south),
-      new google.maps.LatLng(b.east, b.north)
-    )
-    const autocomplete = new google.maps.places.Autocomplete(
-      this.addressInput.nativeElement,
-      {
-        bounds: bounds,
-        fields: ['address_components', 'formatted_address', 'geometry', 'type']
-      }
-    )
-    this.destroyMe = google.maps.event.addListener(
-      autocomplete,
-      'place_changed',
-      () => {
-        const place = autocomplete.getPlace()
-        if (!place) return
-        //     console.log(place)
-
-        this.zone.run(() => {
-          this.field.value = this.addressInput.nativeElement.value
-          this.field.value = getAddress({
-            formatted_address: this.field.value,
-            address_components: place.address_components
-          })
-
-          consumer(
-            !place.geometry
-              ? {
-                  autoCompleteResult: undefined!,
-                  location: undefined!,
-                  addressByGoogle: undefined!,
-                  city: undefined!
-                }
-              : {
-                  autoCompleteResult: {
-                    results: [
-                      {
-                        address_components: place.address_components,
-                        formatted_address: place.formatted_address,
-                        partial_match: false,
-                        geometry: {
-                          location_type: '',
-                          location: toLocation(place.geometry!.location)!,
-                          viewport: {
-                            northeast: toLocation(
-                              place.geometry!.viewport.getNorthEast()
-                            ),
-                            southwest: toLocation(
-                              place.geometry!.viewport.getSouthWest()
-                            )
-                          }
-                        },
-                        place_id: place.place_id!,
-                        types: place.types!
-                      }
-                    ],
-                    status: 'OK'
-                  },
-                  location: {
-                    lat: place.geometry!.location.lat(),
-                    lng: place.geometry!.location.lng()
-                  },
-                  addressByGoogle: getAddress(place),
-                  city: getCity(place.address_components!)
-                }
-          )
-        })
-      }
-    )
+    if (this.consumer) return
+    this.consumer = consumer
+    const { bounds, googleMapCountry } = this.settings.forWho.args
+    this.addressSuggestions = new AddressSuggestions({
+      language: this.settings.lang.languageCode,
+      region: googleMapCountry,
+      bounds
+    })
   }
+
+  private suggest(address: string) {
+    clearTimeout(this.searchTimer)
+    if (!this.addressSuggestions) return
+    if (!address.trim() || isGpsAddress(address)) {
+      this.suggestions = []
+      return
+    }
+    const timer = (this.searchTimer = setTimeout(async () => {
+      let result: AddressSuggestion[] = []
+      try {
+        result = await this.addressSuggestions.search(address)
+      } catch (err) {
+        console.error('google address suggestions failed', err)
+      }
+      // google's promises can resolve outside of angular's zone
+      if (timer == this.searchTimer)
+        this.zone.run(() => (this.suggestions = result))
+    }, 250))
+  }
+
+  async selectSuggestion(suggestion: AddressSuggestion) {
+    clearTimeout(this.searchTimer)
+    this.searchTimer = undefined
+    let place: Result | undefined
+    try {
+      place = await this.addressSuggestions.getDetails(suggestion)
+    } catch (err) {
+      console.error('google place details failed', err)
+    }
+    // without a location, the server geocodes the address when it's saved
+    if (!place || this.field.value != suggestion.text) return
+    this.zone.run(() => {
+      this.suggestions = []
+      this.field.value = getAddress({
+        formatted_address: suggestion.text,
+        address_components: place.address_components
+      })
+      this.consumer({
+        autoCompleteResult: { results: [place], status: 'OK' },
+        location: place.geometry.location,
+        addressByGoogle: getAddress(place),
+        city: getCity(place.address_components)
+      })
+    })
+  }
+
   getError() {
     return this.field.error
   }
@@ -148,7 +132,8 @@ export class AddressInputComponent
     }
   }
   ngOnDestroy(): void {
-    if (this.destroyMe) this.destroyMe.remove()
+    clearTimeout(this.searchTimer)
+    this.searchTimer = undefined
   }
   ngErrorStateMatches = new (class extends ErrorStateMatcher {
     constructor(public parent: AddressInputComponent) {
@@ -158,11 +143,4 @@ export class AddressInputComponent
       return !!this.parent.field.error
     }
   })(this)
-}
-
-function toLocation(l: google.maps.LatLng): Location {
-  return {
-    lat: l.lat(),
-    lng: l.lng()
-  }
 }

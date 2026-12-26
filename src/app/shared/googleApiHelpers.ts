@@ -24,6 +24,16 @@ export class GeoCodeOptions {
   static disableGeocode = false
 }
 
+// Errors caused by the key, quota or google, and not by the address
+export function isTemporaryGeocodeError(status: string) {
+  return [
+    'REQUEST_DENIED',
+    'OVER_QUERY_LIMIT',
+    'OVER_DAILY_LIMIT',
+    'UNKNOWN_ERROR'
+  ].includes(status)
+}
+
 var pendingRequests = new Map<string, GeocodeResult | Promise<GeocodeResult>>()
 export async function GetGeoInformation(address: string) {
   if (!address || address == '' || address.trim() == '')
@@ -37,9 +47,9 @@ export async function GetGeoInformation(address: string) {
     .findId(address, { createIfNotFound: true })
   if (!cacheEntry.isNew()) {
     //console.log('cache:' + address);
-    return new GeocodeInformation(
-      JSON.parse(cacheEntry.googleApiResult) as GeocodeResult
-    )
+    const cached = JSON.parse(cacheEntry.googleApiResult) as GeocodeResult
+    if (!isTemporaryGeocodeError(cached.status))
+      return new GeocodeInformation(cached)
   }
 
   let settings = await (
@@ -67,6 +77,15 @@ export async function GetGeoInformation(address: string) {
         .then(
           async (x) =>
             await x.json().then(async (r: GeocodeResult) => {
+              if (isTemporaryGeocodeError(r.status)) {
+                console.error(
+                  'google geocode api error',
+                  r.status,
+                  r['error_message']
+                )
+                pendingRequests.delete(address)
+                return r
+              }
               cacheEntry.id = address
               cacheEntry.googleApiResult = JSON.stringify(r)
               cacheEntry.createDate = new Date()
